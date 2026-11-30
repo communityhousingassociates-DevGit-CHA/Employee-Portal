@@ -19,7 +19,7 @@ jobs:
       contents: read
     steps:
       - name: Run ZAP baseline scan
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: ${{ github.event.inputs.target || 'https://portal.communityhousingassociates.org' }}
           # Baseline = passive scan + spider only, no active attack payloads —
