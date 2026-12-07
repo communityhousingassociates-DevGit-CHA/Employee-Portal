@@ -304,15 +304,22 @@ export async function getTravelAccessList() {
   const admin = createAdminClient()
   const { data, error } = await admin
     .from('employees')
-    .select('id, name, job_title, geofence_override_until, login_geofence_regions, granter:employees!employees_geofence_override_by_fkey(name)')
+    .select('id, name, job_title, geofence_override_until, login_geofence_regions, geofence_override_by')
     .eq('is_active', true).eq('is_test_account', false).order('name')
   if (error) throw new Error(error.message)
+  // Look the granters up separately: the API can't embed employees inside employees. A granter may be inactive or a test account, so they aren't taken from the list above.
+  const granterIds = [...new Set((data ?? []).map(e => e.geofence_override_by as string | null).filter((id): id is string => !!id))]
+  const granterNames = new Map<string, string>()
+  if (granterIds.length) {
+    const { data: granters, error: granterError } = await admin.from('employees').select('id, name').in('id', granterIds)
+    if (granterError) throw new Error(granterError.message)
+    for (const g of granters ?? []) granterNames.set(g.id as string, g.name as string)
+  }
   return (data ?? [])
     .filter(e => !(e.login_geofence_regions as string[] | null)?.includes('*'))
     .map(e => {
-      const g = e.granter as unknown as { name: string } | { name: string }[] | null
       const until = e.geofence_override_until as string | null
-      return { id: e.id as string, name: e.name as string, job_title: (e.job_title as string | null) ?? null, override_until: until && Date.parse(until) > Date.now() ? until : null, granted_by: (Array.isArray(g) ? g[0]?.name : g?.name) ?? null }
+      return { id: e.id as string, name: e.name as string, job_title: (e.job_title as string | null) ?? null, override_until: until && Date.parse(until) > Date.now() ? until : null, granted_by: granterNames.get(e.geofence_override_by as string) ?? null }
     })
 }
 
