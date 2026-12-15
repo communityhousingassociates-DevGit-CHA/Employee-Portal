@@ -29,3 +29,18 @@ describe('access', () => {
     expect(canReviewFacilitySurveys({ role: 'ceo' })).toBe(true)
   })
 })
+
+import { shouldPulseFacilitySurvey } from './facility-survey'
+describe('shouldPulseFacilitySurvey', () => {
+  const base = { has_facility_survey_access: true, facility_survey_opened_at: null, facility_survey_login_baseline: 10 }
+  it('pulses for the next 5 sign-ins, then stops', () => {
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 10 })).toBe(true)
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 15 })).toBe(true)
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 16 })).toBe(false)
+  })
+  it('stops once opened, and never pulses without access or a baseline', () => {
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 11, facility_survey_opened_at: '2026-12-16T00:00:00Z' })).toBe(false)
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 11, has_facility_survey_access: false })).toBe(false)
+    expect(shouldPulseFacilitySurvey({ ...base, login_count: 11, facility_survey_login_baseline: null })).toBe(false)
+  })
+})

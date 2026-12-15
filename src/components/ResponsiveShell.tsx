@@ -8,11 +8,14 @@ export default function ResponsiveShell({
   topbarRight,
   sidebar,
   children,
+  menuAttention = false,
 }: {
   topbarLeft: React.ReactNode
   topbarRight: React.ReactNode
   sidebar: React.ReactNode
   children: React.ReactNode
+  /** Pulses a dot on the phone menu button, pointing people to something new inside the menu. */
+  menuAttention?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
@@ -26,8 +29,9 @@ export default function ResponsiveShell({
         <button
           onClick={() => setOpen(o => !o)}
           aria-label="Toggle menu"
-          className="md:hidden mr-3 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors flex-shrink-0 text-[18px]">
+          className="relative md:hidden mr-3 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors flex-shrink-0 text-[18px]">
           {open ? '✕' : '☰'}
+          {menuAttention && !open && <span className="survey-dot" aria-hidden="true" />}
         </button>
         {topbarLeft}
         <div className="ml-auto flex items-center min-w-0">{topbarRight}</div>

@@ -23,6 +23,17 @@ body {
   50% { transform: rotate(0deg); }
 }
 
+/* "Safety Survey" sidebar link: a soft glowing ring for the first few sign-ins. Reduced-motion users get the NEW badge without movement. */
+@keyframes survey-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(2, 172, 192, 0.55); background-color: #e0f5f8; }
+  50% { box-shadow: 0 0 0 7px rgba(2, 172, 192, 0); background-color: #c5edf3; }
+}
+.survey-attention { animation: survey-glow 1.8s ease-in-out infinite; color: #028a9e; font-weight: 700; }
+@keyframes survey-dot-ping { 0% { transform: scale(1); opacity: 1; } 75%, 100% { transform: scale(2.4); opacity: 0; } }
+.survey-dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 9999px; background: #02ACC0; }
+.survey-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: #02ACC0; animation: survey-dot-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@media (prefers-reduced-motion: reduce) { .survey-attention, .survey-dot::after { animation: none; } }
+
 @media print {
   nav, header, aside, .print\:hidden { display: none !important; }
   main { padding: 0 !important; overflow: visible !important; }

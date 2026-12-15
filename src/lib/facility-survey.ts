@@ -143,6 +143,16 @@ export function hasFacilitySurveyAccess(employee: { is_super_admin?: boolean | n
   return !!employee && (employee.is_super_admin === true || employee.has_facility_survey_access === true)
 }
 
+/** How many sign-ins after being switched on the Safety Survey link keeps pulsing, if it has not been opened. */
+export const SURVEY_PULSE_LOGINS = 5
+
+/** True while the link should pulse: flagged, never opened, and within the next 5 sign-ins since it was switched on. */
+export function shouldPulseFacilitySurvey(e: { has_facility_survey_access?: boolean | null; facility_survey_opened_at?: string | null; facility_survey_login_baseline?: number | null; login_count?: number | null } | null | undefined): boolean {
+  if (!e || e.has_facility_survey_access !== true || e.facility_survey_opened_at) return false
+  if (e.facility_survey_login_baseline == null) return false
+  return (e.login_count ?? 0) - e.facility_survey_login_baseline <= SURVEY_PULSE_LOGINS
+}
+
 /** Who can review every submitted survey and its photos. */
 export function canReviewFacilitySurveys(employee: { role: string; is_super_admin?: boolean | null } | null | undefined): boolean {
   return !!employee && (employee.is_super_admin === true || employee.role === 'ceo' || employee.role === 'admin')

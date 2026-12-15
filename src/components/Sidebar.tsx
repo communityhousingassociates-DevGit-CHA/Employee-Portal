@@ -1,6 +1,7 @@
 'use client'
 
 import { ACTIVITY_COOKIE } from '@/lib/constants/session'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -32,9 +33,12 @@ const adminItems: AdminItem[] = [
   { href: '/admin',         icon: '🛡️', label: 'Admin Console',            roles: ['admin', 'ceo', 'accounting_manager'] },
 ]
 
-export default function Sidebar({ role = 'employee', openIssueCount = 0, pendingApprovalCount = 0, hasFacilitySurvey = false }: { role?: Role; openIssueCount?: number; pendingApprovalCount?: number; hasFacilitySurvey?: boolean }) {
+export default function Sidebar({ role = 'employee', openIssueCount = 0, pendingApprovalCount = 0, hasFacilitySurvey = false, pulseFacilitySurvey = false }: { role?: Role; openIssueCount?: number; pendingApprovalCount?: number; hasFacilitySurvey?: boolean; pulseFacilitySurvey?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
+  // Stops the pulse the moment the link is tapped (this layout is not re-rendered on in-app navigation); the page records the open for good.
+  const [surveyOpened, setSurveyOpened] = useState(false)
+  const pulsing = pulseFacilitySurvey && !surveyOpened
 
   const visibleAdminItems = adminItems
     .filter(item => item.roles.includes(role))
@@ -65,9 +69,10 @@ export default function Sidebar({ role = 'employee', openIssueCount = 0, pending
           </Link>
         ))}
         {hasFacilitySurvey && (
-          <Link href="/facility-survey" className={linkCls('/facility-survey')}>
+          <Link href="/facility-survey" onClick={() => setSurveyOpened(true)} className={`${linkCls('/facility-survey')} ${pulsing ? 'survey-attention' : ''}`}>
             <span className="w-5 text-center">🧯</span>
             Safety Survey
+            {pulsing && <span className="ml-auto text-[9px] font-bold bg-[#02ACC0] text-white px-1.5 py-0.5 rounded-full">NEW</span>}
           </Link>
         )}
       </div>

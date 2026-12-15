@@ -29,6 +29,8 @@ export interface Employee {
   has_payroll_access?: boolean
   /** Opens the Facility Safety Survey page. Set by a super admin or migration; see lib/facility-survey.ts. */
   has_facility_survey_access?: boolean
+  facility_survey_opened_at?: string | null
+  facility_survey_login_baseline?: number | null
   department: string | null
   job_title: string | null
   hire_date: string
