@@ -32,7 +32,7 @@ const adminItems: AdminItem[] = [
   { href: '/admin',         icon: '🛡️', label: 'Admin Console',            roles: ['admin', 'ceo', 'accounting_manager'] },
 ]
 
-export default function Sidebar({ role = 'employee', openIssueCount = 0, pendingApprovalCount = 0 }: { role?: Role; openIssueCount?: number; pendingApprovalCount?: number }) {
+export default function Sidebar({ role = 'employee', openIssueCount = 0, pendingApprovalCount = 0, hasFacilitySurvey = false }: { role?: Role; openIssueCount?: number; pendingApprovalCount?: number; hasFacilitySurvey?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
 
@@ -64,6 +64,12 @@ export default function Sidebar({ role = 'employee', openIssueCount = 0, pending
             {item.label}
           </Link>
         ))}
+        {hasFacilitySurvey && (
+          <Link href="/facility-survey" className={linkCls('/facility-survey')}>
+            <span className="w-5 text-center">🧯</span>
+            Safety Survey
+          </Link>
+        )}
       </div>
 
       {/* Desktop has Doorstep as a header tab (AppSwitcher); this link is only the phone fallback, where the header has no room. */}

@@ -13,11 +13,13 @@ import IdleLogout from '@/components/IdleLogout'
 import ThemeToggle from '@/components/ThemeToggle'
 import AppSwitcher from '@/components/AppSwitcher'
 import BetaFeedbackButton from '@/components/BetaFeedbackButton'
+import { hasFacilitySurveyAccess } from '@/lib/facility-survey'
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   let displayName = 'User'
   let initials = 'U'
   let role: 'employee' | 'accounting_manager' | 'ceo' | 'admin' = 'employee'
+  let hasFacilitySurvey = false
 
   try {
     const supabase = await createClient()
@@ -26,12 +28,13 @@ export default async function PortalLayout({ children }: { children: React.React
       const admin = createAdminClient()
       const { data: emp } = await admin
         .from('employees')
-        .select('name, role')
+        .select('name, role, is_super_admin, has_facility_survey_access')
         .eq('user_id', user.id)
         .single()
       displayName = emp?.name || user.email?.split('@')[0] || 'User'
       initials = displayName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
       if (emp?.role) role = emp.role
+      hasFacilitySurvey = hasFacilitySurveyAccess(emp)
     }
   } catch {}
 
@@ -63,7 +66,7 @@ export default async function PortalLayout({ children }: { children: React.React
         </Link>
         </>
       }
-      sidebar={<Sidebar role={role} openIssueCount={openIssueCount} pendingApprovalCount={pendingApprovalCount} />}
+      sidebar={<Sidebar role={role} openIssueCount={openIssueCount} pendingApprovalCount={pendingApprovalCount} hasFacilitySurvey={hasFacilitySurvey} />}
     >
       <IdleLogout />
       <BetaFeedbackButton />

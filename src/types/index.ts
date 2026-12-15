@@ -27,6 +27,8 @@ export interface Employee {
   is_super_admin: boolean
   /** Salary amounts, other people's timesheets and submit-on-behalf. Set only by a super admin (setPayrollAccess); see lib/constants/salary-access.ts. */
   has_payroll_access?: boolean
+  /** Opens the Facility Safety Survey page. Set by a super admin or migration; see lib/facility-survey.ts. */
+  has_facility_survey_access?: boolean
   department: string | null
   job_title: string | null
   hire_date: string

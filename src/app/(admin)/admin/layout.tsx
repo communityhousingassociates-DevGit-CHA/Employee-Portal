@@ -18,6 +18,7 @@ const navItems = [
   { href: '/admin/import', icon: '📥', label: 'Data Import', roles: ADMIN_ROLES },
   { href: '/admin/grants', icon: '🏷️', label: 'Grants', roles: ADMIN_ROLES },
   { href: '/admin/funding', icon: '🤝', label: 'Executive Funding', roles: ADMIN_ROLES },
+  { href: '/admin/facility-surveys', icon: '🧯', label: 'Facility Surveys', roles: ADMIN_ROLES },
   { href: '/admin/salary', icon: '💰', label: 'Salary', roles: CONSOLE_ROLES },
   { href: '/admin/tags', icon: '🏷️', label: 'Timesheet Tags', roles: CONSOLE_ROLES },
   { href: '/admin/balances', icon: '⚖️', label: 'Leave Balances', roles: CONSOLE_ROLES },
