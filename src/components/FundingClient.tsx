@@ -249,6 +249,7 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
           {FOUND_VIA.map(v => <option key={v} value={v}>{FOUND_VIA_LABEL[v]}</option>)}
         </select>
         <a href="https://www.zeffy.com/grant-finder" target="_blank" rel="noopener noreferrer" className="self-center text-[12px] text-[#02ACC0] hover:underline">Search Zeffy Grant Finder ↗</a>
+        <a href="https://www.zeffy.com/blog/operational-grants-for-nonprofits" target="_blank" rel="noopener noreferrer" className="self-center text-[12px] text-[#02ACC0] hover:underline">Zeffy guide: operational grants ↗</a>
       </div>
 
       <div className="bg-white border border-[#d4eef2] rounded-xl overflow-x-auto shadow-sm">
