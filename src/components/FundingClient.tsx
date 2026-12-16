@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { addFundingNote, deleteFunding, getFundingActivity, saveFunding, setFundingStage } from '@/app/actions/funding'
 import {
   FUNDING_STAGES, GEOGRAPHIES, safeUrl, GEO_LABEL, OPEN_STAGES, RELATIONSHIPS, REL_LABEL, STAGE_LABEL,
+  CAUSE_TAGS, FOUND_VIA, FOUND_VIA_LABEL, type FoundVia,
   type FundingActivity, type FundingInput, type FundingRow, type FundingStage, type Geography, type FundingSuggestion, type ProfileField, type Relationship, type SearchStatus,
 } from '@/lib/constants/funding'
 import FundingReference, { type ReferenceTab } from '@/components/FundingReference'
@@ -28,7 +29,7 @@ const STAGE_BADGE: Record<FundingStage, string> = {
 }
 const PRIORITY_BADGE: Record<string, string> = { A: 'bg-[#02ACC0] text-white', B: 'bg-[#e0f5f8] text-[#028a9e]', C: 'bg-[#f0f7f8] text-gray-500' }
 
-const EMPTY: FundingInput = { funder: '', priority: 'B', stage: 'research', geography: 'baltimore', relationship: 'none' }
+const EMPTY: FundingInput = { funder: '', priority: 'B', stage: 'research', geography: 'baltimore', relationship: 'none', tags: [], found_via: 'research' }
 
 type SortKey = 'funder' | 'priority' | 'region' | 'stage' | 'ask' | 'prob' | 'next' | 'due'
 const SORT_VALUE: Record<SortKey, (r: FundingRow) => string | number | null> = {
@@ -68,6 +69,8 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null)
   const [relFilter, setRelFilter] = useState<'all' | 'new' | Relationship>('all')
+  const [tagFilter, setTagFilter] = useState('all')
+  const [viaFilter, setViaFilter] = useState<'all' | FoundVia>('all')
   const [toast, setToast] = useState('')
   const [error, setError] = useState('')
 
@@ -89,7 +92,9 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
   const visible = rows.filter(r => {
     if (priorityFilter !== 'all' && r.priority !== priorityFilter) return false
     const q = query.trim().toLowerCase()
-    if (q && !SEARCH_FIELDS.some(f => String(r[f] ?? '').toLowerCase().includes(q)) && !GEO_LABEL[r.geography].toLowerCase().includes(q)) return false
+    if (q && !SEARCH_FIELDS.some(f => String(r[f] ?? '').toLowerCase().includes(q)) && !GEO_LABEL[r.geography].toLowerCase().includes(q) && !r.tags.join(' ').toLowerCase().includes(q)) return false
+    if (tagFilter !== 'all' && !r.tags.includes(tagFilter)) return false
+    if (viaFilter !== 'all' && r.found_via !== viaFilter) return false
     if (geoFilter !== 'all' && r.geography !== geoFilter) return false
     // 'new' hides funders CHA already has a relationship with, so the list shows only fresh prospects.
     if (relFilter === 'new' ? r.relationship === 'existing' : relFilter !== 'all' && r.relationship !== relFilter) return false
@@ -235,6 +240,15 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
           <option value="new">New prospects only</option>
           {RELATIONSHIPS.map(r => <option key={r} value={r}>{REL_LABEL[r]}</option>)}
         </select>
+        <select value={tagFilter} onChange={e => setTagFilter(e.target.value)} className={inputCls + ' !w-auto'} aria-label="Filter by cause">
+          <option value="all">All causes</option>
+          {CAUSE_TAGS.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select value={viaFilter} onChange={e => setViaFilter(e.target.value as typeof viaFilter)} className={inputCls + ' !w-auto'} aria-label="Filter by where found">
+          <option value="all">Found anywhere</option>
+          {FOUND_VIA.map(v => <option key={v} value={v}>{FOUND_VIA_LABEL[v]}</option>)}
+        </select>
+        <a href="https://www.zeffy.com/grant-finder" target="_blank" rel="noopener noreferrer" className="self-center text-[12px] text-[#02ACC0] hover:underline">Search Zeffy Grant Finder ↗</a>
       </div>
 
       <div className="bg-white border border-[#d4eef2] rounded-xl overflow-x-auto shadow-sm">
@@ -262,6 +276,12 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
                 <td className="px-4 py-3">
                   <p className="font-semibold text-[#0b2b35]">{r.funder}</p>
                   <p className="text-[11px] text-gray-400">{[r.relationship === 'none' ? null : REL_LABEL[r.relationship], r.funder_type].filter(Boolean).join(' · ')}</p>
+                  {(r.tags.length > 0 || r.found_via === 'zeffy') && (
+                    <p className="flex flex-wrap gap-1 mt-1">
+                      {r.found_via === 'zeffy' && <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${PRIORITY_BADGE.B}`}>Zeffy</span>}
+                      {r.tags.map(t => <span key={t} className={`text-[10px] px-1.5 py-0.5 rounded-full ${PRIORITY_BADGE.C}`}>{t}</span>)}
+                    </p>
+                  )}
                   {(safeUrl(r.website_url) || safeUrl(r.application_url)) && (
                     <p className="text-[11px] mt-0.5 space-x-3" onClick={e => e.stopPropagation()}>
                       {safeUrl(r.website_url) && <a href={safeUrl(r.website_url)!} target="_blank" rel="noopener noreferrer" className="text-[#02ACC0] hover:underline">Website ↗</a>}
@@ -317,6 +337,22 @@ export default function FundingClient({ initialRows, initialProfile, initialSugg
                     {RELATIONSHIPS.map(r => <option key={r} value={r}>{REL_LABEL[r]}</option>)}
                   </select></div>
               </div>
+              <fieldset>
+                <legend className={labelCls}>Causes</legend>
+                <div className="grid grid-cols-2 gap-1">
+                  {CAUSE_TAGS.map(t => (
+                    <label key={t} className="flex items-center gap-2 text-[12px] text-gray-700">
+                      <input type="checkbox" checked={editing.form.tags?.includes(t) ?? false}
+                        onChange={e => set('tags', e.target.checked ? [...(editing.form.tags ?? []), t] : (editing.form.tags ?? []).filter(x => x !== t))} />
+                      {t}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div><label className={labelCls}>Found via</label>
+                <select className={inputCls} value={editing.form.found_via ?? 'research'} onChange={e => set('found_via', e.target.value as FoundVia)}>
+                  {FOUND_VIA.map(v => <option key={v} value={v}>{FOUND_VIA_LABEL[v]}</option>)}
+                </select></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className={labelCls}>Stage</label>
                   <select className={inputCls} value={editing.form.stage ?? 'research'} onChange={e => set('stage', e.target.value as FundingStage)}>

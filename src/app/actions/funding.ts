@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { getCurrentEmployee } from '@/lib/auth/session'
 import { searchFunders, funderKey } from '@/lib/funding-search'
-import { FUNDING_STAGES, SEARCH_DAILY_LIMIT, type FundingSuggestion, type SearchStatus, GEOGRAPHIES, PROFILE_KINDS, PROFILE_STATUSES, RELATIONSHIPS, canAccessFunding, safeUrl, type FundingActivity, type FundingInput, type FundingRow, type FundingStage, type ProfileField, type ProfileKind, type ProfileStatus } from '@/lib/constants/funding'
+import { FUNDING_STAGES, SEARCH_DAILY_LIMIT, type FundingSuggestion, type SearchStatus, GEOGRAPHIES, PROFILE_KINDS, PROFILE_STATUSES, RELATIONSHIPS, canAccessFunding, safeUrl, CAUSE_TAGS, FOUND_VIA, type FoundVia, type FundingActivity, type FundingInput, type FundingRow, type FundingStage, type ProfileField, type ProfileKind, type ProfileStatus } from '@/lib/constants/funding'
 
 /** Funding is limited to the CEO (and the super admin while testing) — see canAccessFunding. */
 async function requireFundingAccess() {
@@ -13,7 +13,7 @@ async function requireFundingAccess() {
   return employee!
 }
 
-const COLUMNS = 'id, funder, funder_type, geography, relationship, fit_notes, ask_size_published, process_notes, eligibility_notes, priority, stage, ask_amount, probability, purpose, owner, next_step, next_step_due, loi_sent_on, proposal_due, decision_date, awarded_amount, website_url, application_url, source_url, verification, updated_at'
+const COLUMNS = 'id, funder, funder_type, geography, relationship, fit_notes, ask_size_published, process_notes, eligibility_notes, priority, stage, ask_amount, probability, purpose, owner, next_step, next_step_due, loi_sent_on, proposal_due, decision_date, awarded_amount, website_url, application_url, source_url, verification, tags, found_via, updated_at'
 
 // Empty strings from form inputs become null so dates/numbers don't fail on insert.
 function clean(input: FundingInput) {
@@ -25,6 +25,8 @@ function clean(input: FundingInput) {
     if (out[k] != null && !safeUrl(out[k] as string)) throw new Error('Links must start with http:// or https://')
     if (out[k] != null) out[k] = safeUrl(out[k] as string)
   }
+  if (out.tags !== undefined) out.tags = Array.isArray(out.tags) ? (out.tags as unknown[]).filter(t => (CAUSE_TAGS as readonly unknown[]).includes(t)) : []
+  if (!FOUND_VIA.includes((out.found_via ?? 'research') as FoundVia)) throw new Error('Invalid source')
   if (!FUNDING_STAGES.includes((out.stage ?? 'research') as FundingStage)) throw new Error('Invalid stage')
   if (!GEOGRAPHIES.includes((out.geography ?? 'baltimore') as (typeof GEOGRAPHIES)[number])) throw new Error('Invalid geography')
   if (!RELATIONSHIPS.includes((out.relationship ?? 'none') as (typeof RELATIONSHIPS)[number])) throw new Error('Invalid relationship')
@@ -215,6 +217,7 @@ export async function acceptSuggestion(id: string) {
     funder: s.funder, funder_type: s.funder_type, geography: s.geography, relationship: 'none', priority: s.priority, stage: 'research',
     fit_notes: s.fit_notes, ask_size_published: s.ask_size_published, process_notes: s.process_notes, eligibility_notes: s.eligibility_notes,
     next_step: s.next_step, next_step_due: s.next_step_due, website_url: s.website_url, application_url: s.application_url, source_url: s.source_url,
+    found_via: 'ai_search',
     verification: `Suggested by AI search. ${s.verification ?? ''}`.trim(), created_by: employee.id,
   })
   if (insErr) throw new Error(insErr.message)

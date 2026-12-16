@@ -35,7 +35,20 @@ export const RELATIONSHIPS = ['none', 'warm', 'existing'] as const
 export type Relationship = typeof RELATIONSHIPS[number]
 export const REL_LABEL: Record<Relationship, string> = { none: 'No relationship', warm: 'Warm intro', existing: 'Existing relationship' }
 
+// Cause tags use the Zeffy Grant Finder's own category names (zeffy.com/grant-finder/grant-index), so a search there maps straight onto a tag here.
+export const CAUSE_TAGS = [
+  'Affordable Housing Initiatives', 'Homeless Shelters', 'Transitional Housing for Women', 'Mental Health Organizations',
+  'Addiction Recovery Programs', 'Substance Abuse Treatment Programs', 'Human Services', 'Social Services',
+] as const
+
+// Where CHA found the funder.
+export const FOUND_VIA = ['research', 'zeffy', 'ai_search', 'referral'] as const
+export type FoundVia = typeof FOUND_VIA[number]
+export const FOUND_VIA_LABEL: Record<FoundVia, string> = { research: 'CHA research', zeffy: 'Zeffy Grant Finder', ai_search: 'AI search', referral: 'Referral' }
+
 export type FundingRow = {
+  tags: string[]
+  found_via: FoundVia
   id: string
   funder: string
   funder_type: string | null
