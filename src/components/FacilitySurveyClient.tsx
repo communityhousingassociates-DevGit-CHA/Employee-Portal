@@ -18,6 +18,7 @@ export default function FacilitySurveyClient({ survey, initialPhotos, initialNa,
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [na, setNa] = useState(initialNa)
+  const [uploadError, setUploadError] = useState<{ slot: string; text: string } | null>(null)
   const [askAbout, setAskAbout] = useState('')
   const [status, setStatus] = useState(survey.status)
   const [submitting, setSubmitting] = useState(false)
@@ -64,10 +65,14 @@ export default function FacilitySurveyClient({ survey, initialPhotos, initialNa,
   const setRows = (key: string, rows: ListRow[]) => change({ ...data, [key]: rows })
 
   async function upload(slot: ChecklistItem, files: FileList | null) {
-    if (!files?.length) return
+    // Copy the files before any await: the input is reset right after this is called, which empties its live FileList.
+    const chosen = Array.from(files ?? [])
+    if (!chosen.length) return
     setError('')
+    setUploadError(null)
+    setUploading(u => ({ ...u, [slot.key]: 'Starting upload…' }))
     await flush()
-    for (const file of Array.from(files)) {
+    for (const file of chosen) {
       setUploading(u => ({ ...u, [slot.key]: `Uploading ${file.name}…` }))
       try {
         const { signedUrl, path } = await getSurveyPhotoUploadUrl(survey.id, file.name, slot.key)
@@ -75,7 +80,7 @@ export default function FacilitySurveyClient({ survey, initialPhotos, initialNa,
         if (!res.ok) throw new Error(`Upload of ${file.name} failed. Check your signal and try again.`)
         await addSurveyPhoto(survey.id, slot.key, path, file.name)
       } catch (e) {
-        setError(errMsg(e, 'Upload failed'))
+        setUploadError({ slot: slot.key, text: errMsg(e, `Upload of ${file.name} failed. Check your signal and try again.`) })
         break
       }
     }
@@ -183,6 +188,7 @@ export default function FacilitySurveyClient({ survey, initialPhotos, initialNa,
                             </label>
                           </div>
                           {uploading[slot.key] && <div className="text-[12px] text-[#028a9e] mt-2">{uploading[slot.key]}</div>}
+                          {uploadError?.slot === slot.key && <div role="alert" className="bg-red-50 border border-red-200 text-red-600 text-[13px] rounded-lg px-3 py-2 mt-2">{uploadError.text}</div>}
                           {mine.length > 0 && (
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
                               {mine.map(p => (
