@@ -53,7 +53,7 @@ export default function SurveyLog({ surveyId, data, initialMessages, about, onAb
         {messages.map(m => (
           <li key={m.id} className={`rounded-lg border border-[#d4eef2] p-3 ${m.mine ? 'bg-[#f5fbfc]' : ''}`}>
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <span className="font-semibold text-[#0b2b35]">{m.mine ? 'You' : m.author}</span>
+              <span className="font-semibold text-[#0b2b35]">{m.author}{m.mine ? ' (you)' : ''}</span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${KIND[m.kind].cls}`}>{KIND[m.kind].label}</span>
               <span className="text-gray-400">{when(m.created_at)} ET</span>
               {m.answered_at && <span className="text-emerald-600 font-semibold">Answered</span>}
