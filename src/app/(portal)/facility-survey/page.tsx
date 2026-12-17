@@ -15,6 +15,6 @@ export default async function FacilitySurveyPage() {
   if (employee.has_facility_survey_access && !employee.facility_survey_opened_at) {
     await createAdminClient().from('employees').update({ facility_survey_opened_at: new Date().toISOString() }).eq('id', employee.id)
   }
-  const { survey, photos } = await getMySurvey()
-  return <FacilitySurveyClient survey={survey} initialPhotos={photos} employeeName={employee.first_name} />
+  const { survey, photos, na, messages } = await getMySurvey()
+  return <FacilitySurveyClient survey={survey} initialPhotos={photos} initialNa={na} initialMessages={messages} employeeName={employee.first_name} />
 }

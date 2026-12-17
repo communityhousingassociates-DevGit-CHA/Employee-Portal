@@ -128,7 +128,10 @@ export function cleanSurveyData(input: unknown): SurveyData {
           const v = (r as Record<string, unknown>)[c.key]
           row[c.key] = typeof v === 'string' ? v.slice(0, 500) : ''
         }
-        if (Object.values(row).some(v => v.trim())) cleaned.push(row)
+        if (!Object.values(row).some(v => v.trim())) continue
+        const id = (r as Record<string, unknown>).id
+        if (l.key === 'rooms' && typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) row.id = id
+        cleaned.push(row)
       }
       if (cleaned.length) out[l.key] = cleaned
     }
@@ -136,7 +139,70 @@ export function cleanSurveyData(input: unknown): SurveyData {
   return out
 }
 
-export const PHOTO_SLOT_KEYS = new Set(PHOTO_SLOTS.map(s => s.key))
+// --- Photo checklist -------------------------------------------------------------------------------------------------
+// Every listed room gets two photo items, followed by the safety items above. Room items are keyed by the row's id, so
+// renaming a room keeps its photos.
+
+export type ChecklistItem = PhotoSlot & { optional?: boolean }
+export type ChecklistGroup = { id: string; title: string; hint?: string; items: ChecklistItem[] }
+
+const OPTIONAL_SLOTS = new Set(['room_signs', 'remodel_drawings'])
+
+export function roomRows(data: SurveyData): ListRow[] {
+  return Array.isArray(data.rooms) ? (data.rooms as ListRow[]).filter(r => r.id && r.name?.trim()) : []
+}
+
+export function checklist(data: SurveyData): ChecklistGroup[] {
+  const rooms: ChecklistGroup[] = roomRows(data).map(r => ({
+    id: `room:${r.id}`, title: r.name.trim(), hint: r.notes?.trim() || undefined,
+    items: [
+      { key: `room:${r.id}:view`, label: 'View from the doorway', hint: 'One photo showing the whole space.', multi: true },
+      { key: `room:${r.id}:doors`, label: 'Each door', hint: 'One photo of every door, including closet and bathroom doors.', multi: true },
+    ],
+  }))
+  const safety: ChecklistGroup = {
+    id: 'safety', title: 'Safety items and the floor plan',
+    items: PHOTO_SLOTS.filter(s => s.key !== 'rooms_overview').map(s => ({ ...s, label: s.label.replace(' (optional)', ''), optional: OPTIONAL_SLOTS.has(s.key) })),
+  }
+  return [...rooms, safety]
+}
+
+export function findChecklistItem(data: SurveyData, key: string): (ChecklistItem & { fullLabel: string }) | null {
+  for (const g of checklist(data)) {
+    const item = g.items.find(i => i.key === key)
+    if (item) return { ...item, fullLabel: g.id === 'safety' ? item.label : `${g.title}: ${item.label.toLowerCase()}` }
+  }
+  return null
+}
+
+/** Required items that have neither a photo nor a "not applicable" reason. */
+export function checklistProgress(data: SurveyData, photoSlots: string[], naSlots: string[]) {
+  const covered = new Set([...photoSlots, ...naSlots])
+  const required = checklist(data).flatMap(g => g.items).filter(i => !i.optional)
+  const done = required.filter(i => covered.has(i.key)).length
+  return { done, total: required.length, left: required.length - done }
+}
+
+/** Rows saved by a page that was loaded before rooms had ids get their id back by matching the room name. */
+export function keepRoomIds(next: SurveyData, previous: SurveyData, newId: () => string): SurveyData {
+  if (!Array.isArray(next.rooms)) return next
+  const byName = new Map(roomRows(previous).map(r => [r.name.trim().toLowerCase(), r.id]))
+  const used = new Set((next.rooms as ListRow[]).map(r => r.id).filter(Boolean))
+  return {
+    ...next,
+    rooms: (next.rooms as ListRow[]).map(r => {
+      if (r.id) return r
+      const old = byName.get((r.name ?? '').trim().toLowerCase())
+      const id = old && !used.has(old) ? old : newId()
+      used.add(id)
+      return { ...r, id }
+    }),
+  }
+}
+
+export const MESSAGE_KINDS = ['update', 'question', 'comment'] as const
+export type MessageKind = (typeof MESSAGE_KINDS)[number]
+export type SurveyMessage = { id: string; kind: MessageKind; slot: string | null; slot_label: string | null; body: string; created_at: string; answered_at: string | null; author: string; mine: boolean }
 
 /** Who can open the survey: a super admin, or anyone a super admin (or the migration) flagged. */
 export function hasFacilitySurveyAccess(employee: { is_super_admin?: boolean | null; has_facility_survey_access?: boolean | null } | null | undefined): boolean {

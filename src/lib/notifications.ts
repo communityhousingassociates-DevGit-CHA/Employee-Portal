@@ -25,6 +25,7 @@ const ACCENT: Record<NotificationKind, string> = {
   cancelled: '#6b7280',
   on_behalf: '#d97706',
   submitted: '#02ACC0',
+  message: '#02ACC0',
 }
 
 function renderEmail(recipient: Pick<Recipient, 'name'>, n: { kind: NotificationKind; title: string; body: string; link: string; cta: string; testNote?: string; copyNote?: string }) {

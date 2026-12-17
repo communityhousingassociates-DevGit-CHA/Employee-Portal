@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentEmployee } from '@/lib/auth/session'
-import { canReviewFacilitySurveys, PHOTO_SLOTS, SURVEY_SECTIONS } from '@/lib/facility-survey'
+import { canReviewFacilitySurveys, checklist, checklistProgress, SURVEY_SECTIONS } from '@/lib/facility-survey'
+import SurveyLog from '@/components/SurveyLog'
 import { getAllSurveysForReview } from '@/app/actions/facility-survey'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +36,18 @@ export default async function FacilitySurveysAdminPage() {
                   <ul className="list-disc pl-5 text-[13px]">{(s.data[l.key] as Record<string, string>[]).map((r, i) => <li key={i}>{l.columns.map(c => r[c.key]).filter(Boolean).join(' · ')}</li>)}</ul>
                 </div>
               ))}
-              {PHOTO_SLOTS.map(slot => {
+              {(() => {
+                const p = checklistProgress(s.data, s.photos.map(x => x.slot), Object.keys(s.na))
+                const missing = checklist(s.data).flatMap(g => g.items.filter(i => !i.optional && !s.na[i.key] && !s.photos.some(x => x.slot === i.key)).map(i => g.id === 'safety' ? i.label : `${g.title}: ${i.label.toLowerCase()}`))
+                return (
+                  <div className="mt-5">
+                    <div className="text-[13px] font-semibold text-[#0b2b35]">Photo checklist: {p.done} of {p.total} covered</div>
+                    {missing.length > 0 && <details className="mt-1"><summary className="cursor-pointer text-[12px] text-[#028a9e]">Show what is still needed</summary><ul className="list-disc pl-5 text-[12px] mt-1">{missing.map((m, i) => <li key={i}>{m}</li>)}</ul></details>}
+                    {Object.keys(s.na).length > 0 && <ul className="mt-2 text-[12px] text-gray-500">{checklist(s.data).flatMap(g => g.items.filter(i => s.na[i.key]).map(i => <li key={i.key}>{g.id === 'safety' ? i.label : `${g.title}: ${i.label.toLowerCase()}`}: not applicable ({s.na[i.key]})</li>))}</ul>}
+                  </div>
+                )
+              })()}
+              {checklist(s.data).flatMap(g => g.items.map(i => ({ key: i.key, label: g.id === 'safety' ? i.label : `${g.title}: ${i.label.toLowerCase()}` }))).map(slot => {
                 const mine = s.photos.filter(p => p.slot === slot.key)
                 if (!mine.length) return null
                 return (
@@ -57,6 +69,7 @@ export default async function FacilitySurveysAdminPage() {
                   </div>
                 )
               })}
+              <div className="mt-6"><SurveyLog surveyId={s.id} data={s.data} initialMessages={s.messages} /></div>
             </section>
           )
         })}

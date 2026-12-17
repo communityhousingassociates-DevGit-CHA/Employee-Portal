@@ -13,6 +13,7 @@ const KIND_STYLE: Record<NotificationKind, { icon: string; cls: string }> = {
   cancelled: { icon: '⊘', cls: 'bg-gray-100 text-gray-600' },
   on_behalf: { icon: '✎', cls: 'bg-amber-100 text-amber-700' },
   submitted: { icon: '➤', cls: 'bg-[#e0f5f8] text-[#028a9e]' },
+  message: { icon: '💬', cls: 'bg-[#e0f5f8] text-[#028a9e]' },
 }
 
 function timeAgo(iso: string) {

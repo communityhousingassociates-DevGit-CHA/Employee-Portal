@@ -237,7 +237,7 @@ export interface AccrualLogEntry {
   created_at: string
 }
 
-export type NotificationKind = 'approval_needed' | 'approved' | 'denied' | 'returned' | 'cancelled' | 'on_behalf' | 'submitted'
+export type NotificationKind = 'approval_needed' | 'approved' | 'denied' | 'returned' | 'cancelled' | 'on_behalf' | 'submitted' | 'message'
 
 export interface PortalNotification {
   id: string

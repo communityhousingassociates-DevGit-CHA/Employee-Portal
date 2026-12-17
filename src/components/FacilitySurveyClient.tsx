@@ -1,9 +1,10 @@
 'use client'
 
 import { errMsg } from '@/lib/user-error'
+import SurveyLog from '@/components/SurveyLog'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PHOTO_SLOTS, SURVEY_SECTIONS, type ListRow, type PhotoSlot, type SurveyData } from '@/lib/facility-survey'
-import { addSurveyPhoto, getMySurvey, getSurveyPhotoUploadUrl, removeSurveyPhoto, saveSurveyDraft, setSurveyPhotoCaption, submitSurvey } from '@/app/actions/facility-survey'
+import { SURVEY_SECTIONS, checklist, checklistProgress, type ChecklistItem, type ListRow, type SurveyData, type SurveyMessage } from '@/lib/facility-survey'
+import { addSurveyPhoto, getMySurvey, getSurveyPhotoUploadUrl, removeSurveyPhoto, saveSurveyDraft, setSurveyItemNa, setSurveyPhotoCaption, submitSurvey } from '@/app/actions/facility-survey'
 
 type Photo = { id: string; slot: string; file_name: string; caption: string; url: string | null }
 type Survey = { id: string; title: string; status: string; data: SurveyData; submitted_at: string | null }
@@ -12,10 +13,12 @@ const inputCls = 'w-full px-3 py-2.5 border border-[#d4eef2] rounded-lg text-[14
 const labelCls = 'text-[12px] font-semibold text-[#0b2b35]'
 const card = 'bg-white rounded-xl border border-[#d4eef2] p-4 sm:p-6'
 
-export default function FacilitySurveyClient({ survey, initialPhotos, employeeName }: { survey: Survey; initialPhotos: Photo[]; employeeName: string }) {
+export default function FacilitySurveyClient({ survey, initialPhotos, initialNa, initialMessages, employeeName }: { survey: Survey; initialPhotos: Photo[]; initialNa: Record<string, string>; initialMessages: SurveyMessage[]; employeeName: string }) {
   const [data, setData] = useState<SurveyData>(survey.data)
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
+  const [na, setNa] = useState(initialNa)
+  const [askAbout, setAskAbout] = useState('')
   const [status, setStatus] = useState(survey.status)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -60,9 +63,10 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
   const rowsOf = (key: string): ListRow[] => (Array.isArray(data[key]) ? (data[key] as ListRow[]) : [])
   const setRows = (key: string, rows: ListRow[]) => change({ ...data, [key]: rows })
 
-  async function upload(slot: PhotoSlot, files: FileList | null) {
+  async function upload(slot: ChecklistItem, files: FileList | null) {
     if (!files?.length) return
     setError('')
+    await flush()
     for (const file of Array.from(files)) {
       setUploading(u => ({ ...u, [slot.key]: `Uploading ${file.name}…` }))
       try {
@@ -79,6 +83,16 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
     // Re-read from the server so thumbnails get fresh signed URLs and single-photo slots show only the newest file.
     const fresh = await getMySurvey()
     setPhotos(fresh.photos)
+    setNa(fresh.na)
+  }
+
+  async function markNa(slot: string, reason: string) {
+    setError('')
+    try {
+      await flush()
+      await setSurveyItemNa(survey.id, slot, reason)
+      setNa(n => { const next = { ...n }; if (reason.trim()) next[slot] = reason.trim(); else delete next[slot]; return next })
+    } catch (e) { setError(errMsg(e, 'Could not save that')) }
   }
 
   async function remove(id: string) {
@@ -104,6 +118,8 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
   }
 
   const photoCount = photos.length
+  const groups = checklist(data)
+  const progress = checklistProgress(data, photos.map(p => p.slot), Object.keys(na))
   const answered = SURVEY_SECTIONS.flatMap(s => s.fields).filter(f => (data[f.key] as string | undefined)?.trim()).length
 
   return (
@@ -114,7 +130,7 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
       </p>
 
       <div className="sticky top-0 z-10 -mx-1 px-1 py-2 bg-[#f4fafb]/95 backdrop-blur flex items-center justify-between text-[12px]">
-        <span className="text-gray-500">{answered} answers · {photoCount} files</span>
+        <span className="text-gray-500">{answered} answers · {photoCount} files · {progress.left} photo items left</span>
         <span className={saveState === 'error' ? 'text-red-600 font-semibold' : saveState === 'saving' ? 'text-gray-400' : 'text-emerald-600'}>
           {saveState === 'error' ? 'Could not save. Check your signal.' : saveState === 'saving' ? 'Saving…' : status === 'submitted' ? 'Saved · submitted' : 'Saved'}
         </span>
@@ -127,10 +143,95 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
         <section className={card}>
           <h2 className="text-[16px] font-bold text-[#0b2b35] mb-1">Step 1: Scan with magicplan</h2>
           <p className="text-[13px] text-gray-600">
-            Create one project named &quot;CHA Suite B&quot; in the free magicplan app, scan each room, then export the floor plan and upload it under <strong>Photos and files</strong> below.
+            Create one project named &quot;CHA Suite B&quot; in the free magicplan app, scan each room, then export the floor plan and upload it under <strong>Safety items and the floor plan</strong> below.
           </p>
         </section>
 
+        <section className={card}>
+          <h2 className="text-[16px] font-bold text-[#0b2b35] mb-1">Photos needed</h2>
+          <p className="text-[13px] text-gray-500 mb-2">
+            {progress.left === 0 ? 'Every item is covered. Tap "Send to Globalist Pro" below.' : `${progress.left} of ${progress.total} items left. Tap Add to open the camera or choose a photo. Landscape (sideways) photos work best, with the lights on.`}
+          </p>
+          <div className="h-2 rounded-full bg-[#e8f4f7] mb-4" role="progressbar" aria-valuenow={progress.done} aria-valuemin={0} aria-valuemax={progress.total}>
+            <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+          </div>
+          <div className="flex flex-col gap-2">
+            {groups.map(group => {
+              const required = group.items.filter(i => !i.optional)
+              const complete = required.every(i => na[i.key] || photos.some(p => p.slot === i.key))
+              return (
+                <details key={group.id} className="border border-[#d4eef2] rounded-lg">
+                  <summary className="cursor-pointer px-3 py-3 flex items-center justify-between gap-3">
+                    <span className="text-[14px] font-semibold text-[#0b2b35]">{group.title}</span>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${complete ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{complete ? 'Done' : 'Needed'}</span>
+                  </summary>
+                  <div className="px-3 pb-3 flex flex-col gap-3">
+                    {group.hint && <p className="text-[12px] text-gray-500">Your note: {group.hint}</p>}
+                    {group.items.map(slot => {
+                      const mine = photos.filter(p => p.slot === slot.key)
+                      return (
+                        <div key={slot.key} className="border-t border-[#f0f7f8] pt-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <div className={labelCls}>{slot.label}{slot.optional ? ' (optional)' : ''}</div>
+                              <div className="text-[11px] text-gray-400">{slot.hint}</div>
+                            </div>
+                            <label className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-[#02ACC0] text-white hover:bg-[#028a9e] cursor-pointer whitespace-nowrap">
+                              {mine.length > 0 && !slot.multi ? 'Retake' : 'Add'}
+                              <input type="file" className="hidden" accept={slot.allowPdf ? 'image/*,application/pdf' : 'image/*'} multiple={slot.multi}
+                                onChange={e => { void upload(slot, e.target.files); e.target.value = '' }} />
+                            </label>
+                          </div>
+                          {uploading[slot.key] && <div className="text-[12px] text-[#028a9e] mt-2">{uploading[slot.key]}</div>}
+                          {mine.length > 0 && (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+                              {mine.map(p => (
+                                <div key={p.id} className="flex flex-col gap-1">
+                                  <div className="aspect-[4/3] rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
+                                    {/\.(pdf)$/i.test(p.file_name) || !p.url
+                                      ? <span className="text-[11px] text-gray-500 px-2 text-center break-all">{p.file_name || 'File'}</span>
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      : <img src={p.url} alt={p.caption || p.file_name} className="w-full h-full object-cover" />}
+                                  </div>
+                                  <input defaultValue={p.caption} placeholder="Caption (optional)" maxLength={300}
+                                    onBlur={e => { if (e.target.value !== p.caption) void setSurveyPhotoCaption(p.id, e.target.value).catch(() => setError('Could not save a caption.')) }}
+                                    className="px-2 py-1 border border-[#d4eef2] rounded text-[12px]" />
+                                  <button type="button" onClick={() => void remove(p.id)} className="text-[11px] text-gray-400 hover:text-red-500 w-fit">Remove</button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-[12px]">
+                            {na[slot.key]
+                              ? <><span className="text-gray-500">Not applicable: {na[slot.key]}</span><button type="button" onClick={() => void markNa(slot.key, '')} className="text-[#028a9e] hover:underline">Undo</button></>
+                              : mine.length === 0 && !slot.optional && <button type="button" onClick={() => { const why = window.prompt('Why does this not apply? For example: there is no alarm panel.'); if (why?.trim()) void markNa(slot.key, why) }} className="text-gray-500 hover:underline">Does not apply</button>}
+                            <button type="button" onClick={() => { setAskAbout(slot.key); document.getElementById('log')?.scrollIntoView({ behavior: 'smooth' }) }} className="text-[#028a9e] hover:underline">Ask about this</button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </details>
+              )
+            })}
+          </div>
+        </section>
+
+        <div className={`${card} flex flex-col gap-3`}>
+          <p className="text-[13px] text-gray-600">
+            Photos and answers save as you go. When you have added what you can, send it so Globalist Pro can build your evacuation map. You can add more and send again.
+          </p>
+          <button type="button" onClick={submit} disabled={submitting || Object.keys(uploading).length > 0}
+            className="bg-[#02ACC0] text-white text-[14px] font-semibold px-5 py-3 rounded-lg hover:bg-[#028a9e] transition-colors disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-fit">
+            {submitting ? 'Sending…' : 'Send to Globalist Pro'}
+          </button>
+        </div>
+
+        <SurveyLog surveyId={survey.id} data={data} initialMessages={initialMessages} about={askAbout} onAboutChange={setAskAbout} />
+
+        <details open={status !== 'submitted'}>
+          <summary className="cursor-pointer text-[14px] font-semibold text-[#0b2b35] py-2">Survey answers and room list</summary>
+          <div className="flex flex-col gap-4 mt-2">
         {SURVEY_SECTIONS.map(section => (
           <section key={section.id} className={card}>
             <h2 className="text-[16px] font-bold text-[#0b2b35] mb-1">{section.title}</h2>
@@ -167,7 +268,7 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
                       <button type="button" onClick={() => setRows(list.key, rowsOf(list.key).filter((_, j) => j !== i))} className="text-[11px] text-gray-400 hover:text-red-500 w-fit">Remove</button>
                     </div>
                   ))}
-                  <button type="button" onClick={() => setRows(list.key, [...rowsOf(list.key), Object.fromEntries(list.columns.map(c => [c.key, '']))])}
+                  <button type="button" onClick={() => setRows(list.key, [...rowsOf(list.key), { ...Object.fromEntries(list.columns.map(c => [c.key, ''])), ...(list.key === 'rooms' ? { id: crypto.randomUUID() } : {}) }])}
                     className="text-[13px] font-semibold px-3 py-2 rounded-lg border border-[#d4eef2] hover:bg-[#f0f7f8] transition-colors w-fit">+ {list.addLabel}</button>
                 </div>
               ))}
@@ -175,61 +276,8 @@ export default function FacilitySurveyClient({ survey, initialPhotos, employeeNa
           </section>
         ))}
 
-        <section className={card}>
-          <h2 className="text-[16px] font-bold text-[#0b2b35] mb-1">Photos and files</h2>
-          <p className="text-[13px] text-gray-500 mb-4">
-            For each item take a wide shot that shows where it is, then a close-up. Landscape (sideways) photos work best, with the lights on. Tap a box to open the camera or choose a photo.
-          </p>
-          <div className="flex flex-col gap-4">
-            {PHOTO_SLOTS.map(slot => {
-              const mine = photos.filter(p => p.slot === slot.key)
-              return (
-                <div key={slot.key} className="border border-[#d4eef2] rounded-lg p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className={labelCls}>{slot.label}</div>
-                      <div className="text-[11px] text-gray-400">{slot.hint}</div>
-                    </div>
-                    <label className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-[#02ACC0] text-white hover:bg-[#028a9e] cursor-pointer whitespace-nowrap">
-                      {mine.length > 0 && !slot.multi ? 'Retake' : 'Add'}
-                      <input type="file" className="hidden" accept={slot.allowPdf ? 'image/*,application/pdf' : 'image/*'} multiple={slot.multi}
-                        onChange={e => { void upload(slot, e.target.files); e.target.value = '' }} />
-                    </label>
-                  </div>
-                  {uploading[slot.key] && <div className="text-[12px] text-[#028a9e] mt-2">{uploading[slot.key]}</div>}
-                  {mine.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
-                      {mine.map(p => (
-                        <div key={p.id} className="flex flex-col gap-1">
-                          <div className="aspect-[4/3] rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
-                            {/\.(pdf)$/i.test(p.file_name) || !p.url
-                              ? <span className="text-[11px] text-gray-500 px-2 text-center break-all">{p.file_name || 'File'}</span>
-                              // eslint-disable-next-line @next/next/no-img-element
-                              : <img src={p.url} alt={p.caption || p.file_name} className="w-full h-full object-cover" />}
-                          </div>
-                          <input defaultValue={p.caption} placeholder="Caption (optional)" maxLength={300}
-                            onBlur={e => { if (e.target.value !== p.caption) void setSurveyPhotoCaption(p.id, e.target.value).catch(() => setError('Could not save a caption.')) }}
-                            className="px-2 py-1 border border-[#d4eef2] rounded text-[12px]" />
-                          <button type="button" onClick={() => void remove(p.id)} className="text-[11px] text-gray-400 hover:text-red-500 w-fit">Remove</button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
           </div>
-        </section>
-
-        <div className={`${card} flex flex-col gap-3`}>
-          <p className="text-[13px] text-gray-600">
-            When you are done, submit. Globalist Pro is notified and will build your evacuation map from this. You can come back and add more, then submit again.
-          </p>
-          <button type="button" onClick={submit} disabled={submitting || Object.keys(uploading).length > 0}
-            className="bg-[#02ACC0] text-white text-[14px] font-semibold px-5 py-3 rounded-lg hover:bg-[#028a9e] transition-colors disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-fit">
-            {submitting ? 'Submitting…' : status === 'submitted' ? 'Submit again' : 'Submit survey'}
-          </button>
-        </div>
+        </details>
       </div>
     </div>
   )

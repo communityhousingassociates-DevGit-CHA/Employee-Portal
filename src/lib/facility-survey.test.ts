@@ -44,3 +44,26 @@ describe('shouldPulseFacilitySurvey', () => {
     expect(shouldPulseFacilitySurvey({ ...base, login_count: 11, facility_survey_login_baseline: null })).toBe(false)
   })
 })
+
+import { checklist, checklistProgress, findChecklistItem, keepRoomIds } from './facility-survey'
+describe('photo checklist', () => {
+  const id = '11111111-1111-1111-1111-111111111111'
+  const data = cleanSurveyData({ rooms: [{ id, name: 'Office 1', use: '', notes: 'one door' }] })
+  it('gives each room two items, then the safety items', () => {
+    const groups = checklist(data)
+    expect(groups[0].items.map(i => i.key)).toEqual([`room:${id}:view`, `room:${id}:doors`])
+    expect(groups.at(-1)!.id).toBe('safety')
+    expect(findChecklistItem(data, `room:${id}:doors`)!.fullLabel).toBe('Office 1: each door')
+    expect(findChecklistItem(data, 'room:nope:view')).toBeNull()
+  })
+  it('counts photos and not-applicable marks, ignoring optional items', () => {
+    const start = checklistProgress(data, [], [])
+    const after = checklistProgress(data, [`room:${id}:view`, 'room_signs'], ['alarm_panel'])
+    expect(after.done).toBe(2)
+    expect(after.left).toBe(start.total - 2)
+  })
+  it('restores a room id that an older page dropped, and creates one for a new room', () => {
+    const out = keepRoomIds({ rooms: [{ name: 'office 1' }, { name: 'Office 2' }] }, data, () => 'new-id')
+    expect((out.rooms as { id: string }[]).map(r => r.id)).toEqual([id, 'new-id'])
+  })
+})
